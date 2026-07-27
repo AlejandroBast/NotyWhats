@@ -20,7 +20,7 @@ import pyautogui
 import pandas as pd
 
 
-ARCHIVO_ENTRADA    = "agendapacientes.xlsx"
+ARCHIVO_ENTRADA    = "28J.xlsx"
 ARCHIVO_SALIDA     = "resultado_envios.xlsx"
 
 PAUSA_ENTRE_ENVIOS = 15   # segundos entre mensajes
@@ -94,7 +94,9 @@ def construir_mensaje(nombre: str, fecha: str, hora_str: str,
         f"\n📞 Si no puede asistir, por favor comunicarse al {TELEFONO_CONSULTORIO} "
         f"para reprogramar su cita."
         f"\n✅ Si va a asistir, por favor responder con un ok para confirmar su asistencia."
+        f"\n\n*Nota: Si usted es paciente de un municipio, debe traer la orden médica y la autorización.* *Por favor, verifique que todos los datos de la orden médica coincidan con los de la autorización.* *Si su orden de control ya venció, debe solicitar una nueva en su centro de salud. La orden debe indicar consulta de control o consulta de seguimiento por medicina interna.* Finalmente, recuerde que esta orden debe estar autorizada por el representante de Sanitas en su municipio antes de asistir a la cita.*"
         f"\n\nQue tenga un excelente día. 😊"
+        f"\n\n*Señor(a) usuario(a): Si su atención corresponde a un municipio y requiere ser atendido(a) en MEDFAM, tenga en cuenta que la autorización debe coincidir con la orden médica.Es decir, si la orden médica es de primera vez, la autorización también debe estar registrada como primera vez. Si la orden médica es de control o seguimiento, la autorización también debe corresponder a control o seguimiento. En caso de presentar alguna inconsistencia, por favor realizar el cambio correspondiente con el médico tratante o directamente con su EPS, según corresponda. Recuerde que, si la orden médica y la autorización no coinciden, o si la autorización no se encuentra vigente, no será posible realizar la atención. Evite inconvenientes y revise sus documentos antes de asistir a la cita.*"
     )
     return mensaje
 

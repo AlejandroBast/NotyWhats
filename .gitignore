@@ -1,6 +1,25 @@
-./PyWhatKit_DB.txt
-PyWhatKit_DB.txt
-./agendapacientes.xlsx
-agendapacientes.xlsx
-./resultado_envios.xlsx
+# Datos de pacientes (nunca subir al repo)
+*.xlsx
+~$*.xlsx
+data/
 resultado_envios.xlsx
+agendapacientes.xlsx
+PyWhatKit_DB.txt
+
+# Sesión de WhatsApp (whatsapp-web.js)
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Node / build
+node_modules/
+web/dist/
+dist/
+.env
+
+# Caché de Python (legacy)
+__pycache__/
+*.pyc
+
+# Sistema
+.DS_Store
+Thumbs.db

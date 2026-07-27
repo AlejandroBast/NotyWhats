@@ -1,0 +1,313 @@
+:root {
+  --green: #128c7e;
+  --green-dark: #075e54;
+  --green-light: #25d366;
+  --bg: #f0f2f5;
+  --card: #ffffff;
+  --text: #1f2c34;
+  --muted: #667781;
+  --border: #e4e7eb;
+  --danger: #d9364c;
+  --danger-bg: #fdecef;
+  --warn: #b7791f;
+  --ok: #128c7e;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+}
+input,
+textarea,
+select {
+  font: inherit;
+}
+a {
+  color: var(--green);
+}
+
+/* ── Layout ─────────────────────────────────────── */
+.topbar {
+  background: var(--green-dark);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  box-shadow: var(--shadow);
+}
+.topbar .brand {
+  font-weight: 700;
+  font-size: 18px;
+}
+.topbar nav {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+.topbar nav a {
+  color: #d7efe9;
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+}
+.topbar nav a.active {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.topbar .wa-chip {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+}
+.topbar .wa-chip.listo {
+  background: var(--green-light);
+  color: #05372e;
+  font-weight: 600;
+}
+.container {
+  max-width: 1200px;
+  margin: 20px auto;
+  padding: 0 16px;
+}
+
+/* ── Cards / botones ────────────────────────────── */
+.card {
+  background: var(--card);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.btn {
+  background: var(--green);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-weight: 600;
+}
+.btn:hover {
+  background: var(--green-dark);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn.secondary {
+  background: #fff;
+  color: var(--green-dark);
+  border: 1px solid var(--border);
+}
+.btn.secondary:hover {
+  background: #f6f6f6;
+}
+.btn.danger {
+  background: var(--danger);
+}
+.btn.small {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.spacer {
+  flex: 1;
+}
+
+/* ── Formularios ───────────────────────────────── */
+.field {
+  margin-bottom: 12px;
+}
+.field label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.field input,
+.field textarea,
+.field select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+textarea {
+  resize: vertical;
+  min-height: 90px;
+}
+
+/* ── Login ─────────────────────────────────────── */
+.auth-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--green-dark), var(--green));
+}
+.auth-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 32px;
+  width: 340px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+.auth-card h1 {
+  margin: 0 0 4px;
+  color: var(--green-dark);
+}
+.auth-card p.sub {
+  margin: 0 0 20px;
+  color: var(--muted);
+}
+
+/* ── Tabla ─────────────────────────────────────── */
+.table-wrap {
+  overflow-x: auto;
+}
+table.patients {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+table.patients th,
+table.patients td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+table.patients th {
+  background: #fafbfc;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  position: sticky;
+  top: 0;
+}
+table.patients tr.invalid td {
+  background: var(--danger-bg);
+}
+table.patients input {
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 4px 6px;
+  border-radius: 4px;
+  width: 100%;
+  min-width: 90px;
+}
+table.patients input:focus {
+  border-color: var(--green);
+  background: #fff;
+  outline: none;
+}
+
+/* ── Badges de estado ──────────────────────────── */
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.badge.pendiente {
+  background: #eef1f4;
+  color: var(--muted);
+}
+.badge.wasap {
+  background: #e2f5ec;
+  color: var(--ok);
+}
+.badge.enviando {
+  background: #fff5e0;
+  color: var(--warn);
+}
+.badge.fallido {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.badge.no_wasap {
+  background: #fdf0e3;
+  color: #b7791f;
+}
+.badge.no_num {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.msg {
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.msg.error {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.msg.ok {
+  background: #e2f5ec;
+  color: var(--ok);
+}
+.msg.info {
+  background: #e8f0fe;
+  color: #1a56db;
+}
+
+.preview {
+  white-space: pre-wrap;
+  background: #e5ddd5;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.preview .bubble {
+  background: #dcf8c6;
+  padding: 10px 12px;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+.qr {
+  display: block;
+  margin: 16px auto;
+  border: 8px solid #fff;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+.center {
+  text-align: center;
+}
+.muted {
+  color: var(--muted);
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+@media (max-width: 860px) {
+  .grid2 {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,73 @@
+import "dotenv/config";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import { existsSync } from "node:fs";
+import Fastify from "fastify";
+import cookie from "@fastify/cookie";
+import multipart from "@fastify/multipart";
+import fastifyStatic from "@fastify/static";
+
+import "./db.js"; // inicializa esquema + settings por defecto
+import authRoutes from "./routes/auth.js";
+import patientsRoutes from "./routes/patients.js";
+import whatsappRoutes from "./routes/whatsapp.js";
+import sendRoutes from "./routes/send.js";
+import settingsRoutes from "./routes/settings.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT) || 3000;
+
+const app = Fastify({ logger: { level: "info" }, bodyLimit: 20 * 1024 * 1024 });
+
+// Trata un cuerpo JSON vacío como {} (varios POST no envían cuerpo).
+app.addContentTypeParser(
+  "application/json",
+  { parseAs: "string" },
+  (_req, body, done) => {
+    const s = String(body).trim();
+    if (!s) return done(null, {});
+    try {
+      done(null, JSON.parse(s));
+    } catch (err) {
+      done(err as Error);
+    }
+  }
+);
+
+await app.register(cookie, {
+  secret: process.env.SESSION_SECRET || "notywhats-dev-secret-cambiar",
+});
+await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024 } });
+
+// Rutas de la API.
+await app.register(authRoutes);
+await app.register(patientsRoutes);
+await app.register(whatsappRoutes);
+await app.register(sendRoutes);
+await app.register(settingsRoutes);
+
+// En producción sirve la SPA compilada (web/dist) con fallback a index.html.
+const webDist = join(__dirname, "..", "web", "dist");
+if (existsSync(webDist)) {
+  await app.register(fastifyStatic, { root: webDist });
+  app.setNotFoundHandler((req, reply) => {
+    if (req.raw.url && req.raw.url.startsWith("/api")) {
+      return reply.code(404).send({ error: "No encontrado" });
+    }
+    return reply.sendFile("index.html");
+  });
+} else {
+  app.log.warn(
+    "web/dist no existe. Ejecuta 'npm run build' para servir la interfaz. En desarrollo usa 'npm run dev'."
+  );
+}
+
+app
+  .listen({ port: PORT, host: "0.0.0.0" })
+  .then(() => {
+    app.log.info(`NotyWhats en http://localhost:${PORT}`);
+  })
+  .catch((err) => {
+    app.log.error(err);
+    process.exit(1);
+  });

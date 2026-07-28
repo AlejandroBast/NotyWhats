@@ -5,6 +5,7 @@ import { normalizarTelefono } from "../phone.js";
 import { importarExcel, exportarResultados } from "../excel.js";
 
 interface PatientInput {
+  agenda_id?: number;
   nombre?: string;
   telefono?: string;
   telefono2?: string;
@@ -35,7 +36,32 @@ const CAMPOS = [
 export default async function patientsRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
 
-  app.get("/api/patients", async () => {
+  // Lista de agendas con su conteo de pacientes (para las pestañas).
+  app.get("/api/agendas", async () => {
+    return db
+      .prepare(
+        `SELECT a.id, a.nombre, a.creada_at,
+                (SELECT COUNT(*) FROM patients p WHERE p.agenda_id = a.id) AS total
+         FROM agendas a ORDER BY a.id`
+      )
+      .all();
+  });
+
+  // Elimina una agenda y todos sus pacientes.
+  app.delete("/api/agendas/:id", async (req) => {
+    const id = Number((req.params as { id: string }).id);
+    db.prepare("DELETE FROM patients WHERE agenda_id = ?").run(id);
+    db.prepare("DELETE FROM agendas WHERE id = ?").run(id);
+    return { ok: true };
+  });
+
+  app.get("/api/patients", async (req) => {
+    const q = req.query as { agenda_id?: string };
+    if (q.agenda_id) {
+      return db
+        .prepare("SELECT * FROM patients WHERE agenda_id = ? ORDER BY id")
+        .all(Number(q.agenda_id));
+    }
     return db.prepare("SELECT * FROM patients ORDER BY id").all();
   });
 
@@ -44,17 +70,21 @@ export default async function patientsRoutes(app: FastifyInstance) {
     if (!b.nombre?.trim()) {
       return reply.code(400).send({ error: "El nombre es requerido" });
     }
+    if (!b.agenda_id) {
+      return reply.code(400).send({ error: "Falta la agenda" });
+    }
     const tel = normalizarTelefono(b.telefono ?? "");
     const premium = b.premium ? 1 : 0;
     const info = db
       .prepare(
         `INSERT INTO patients
-          (nombre, telefono, telefono2, identificacion, email, fecha, hora, medico,
+          (agenda_id, nombre, telefono, telefono2, identificacion, email, fecha, hora, medico,
            especialidad, estado, comentarios, premium, telefono_valido, estado_envio)
-         VALUES (@nombre, @telefono, @telefono2, @identificacion, @email, @fecha, @hora,
+         VALUES (@agenda_id, @nombre, @telefono, @telefono2, @identificacion, @email, @fecha, @hora,
            @medico, @especialidad, @estado, @comentarios, @premium, @telefono_valido, @estado_envio)`
       )
       .run({
+        agenda_id: b.agenda_id,
         nombre: b.nombre.trim(),
         telefono: tel.e164 ? `+${tel.e164}` : "",
         telefono2: b.telefono2 ?? "",
@@ -122,18 +152,20 @@ export default async function patientsRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  // Borra TODO: pacientes y agendas.
   app.delete("/api/patients", async () => {
     db.prepare("DELETE FROM patients").run();
+    db.prepare("DELETE FROM agendas").run();
     return { ok: true };
   });
 
-  // Importar Excel (multipart/form-data, campo "file").
+  // Importar Excel (multipart/form-data, campo "file"). Crea una agenda nueva.
   app.post("/api/patients/import", async (req, reply) => {
     const data = await req.file();
     if (!data) return reply.code(400).send({ error: "No se recibió ningún archivo" });
     const buffer = await data.toBuffer();
     try {
-      const resultado = importarExcel(buffer);
+      const resultado = importarExcel(buffer, data.filename ?? "");
       return resultado;
     } catch (err) {
       return reply

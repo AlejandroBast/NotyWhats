@@ -20,10 +20,12 @@ interface Resumen {
 export default function SendProgress({
   waReady,
   pendientes,
+  agendaId,
   onDone,
 }: {
   waReady: boolean;
   pendientes: number;
+  agendaId: number;
   onDone: () => void;
 }) {
   const [running, setRunning] = useState(false);
@@ -40,7 +42,9 @@ export default function SendProgress({
     setActual(null);
     setRunning(true);
 
-    const es = new EventSource("/api/send-all");
+    const es = new EventSource(
+      agendaId ? `/api/send-all?agenda_id=${agendaId}` : "/api/send-all"
+    );
     esRef.current = es;
 
     es.addEventListener("progreso", (e) => setActual(JSON.parse((e as MessageEvent).data)));

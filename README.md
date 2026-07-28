@@ -77,14 +77,17 @@ npm run dev
 2. **Vincular WhatsApp** (pestaña *WhatsApp*): pulsa *Vincular*, escanea el QR con
    tu teléfono (WhatsApp → Dispositivos vinculados → Vincular un dispositivo). La sesión queda
    guardada; no hay que repetirlo salvo que la cierres.
-3. **Subir Excel** (pestaña *Pacientes* → *Subir Excel*): detecta las columnas automáticamente,
-   normaliza los teléfonos y muestra la tabla. Las filas con teléfono inválido se marcan en rojo.
-4. **Editar** cualquier campo en la tabla, agregar pacientes manualmente o eliminarlos.
+3. **Subir Excel** (pestaña *Pacientes* → *Subir Excel*): cada Excel que subes crea una **agenda**,
+   que aparece como una **pestaña** propia. Puedes subir varias (una por día/consultorio). Detecta
+   las columnas automáticamente, normaliza los teléfonos y marca en rojo los inválidos.
+4. **Editar** cualquier campo en la tabla, agregar pacientes manualmente o eliminarlos. Cada pestaña
+   tiene una **×** para eliminar esa agenda completa.
 5. **Plantilla** (pestaña *Plantilla*): edita el mensaje con variables y ve la vista previa. Los
    pacientes *premium* reciben el mensaje sin el bloque de documentos.
-6. **Enviar:** botón *Enviar* por fila (individual) o *Enviar a todos* (masivo con progreso en vivo).
-   Mientras se envía, **puedes seguir usando la PC**.
-7. **Exportar** el resultado a Excel con el estado de cada envío.
+6. **Enviar:** botón *Enviar* por fila (individual) o *Enviar a todos* (envía los pendientes de la
+   agenda/pestaña activa, con progreso en vivo). Mientras se envía, **puedes seguir usando la PC**.
+7. **Exportar todo:** descarga **un solo Excel** con **una hoja por agenda** (cada hoja con su título
+   de fecha + doctor y el estado de cada envío en la columna *Comentarios*).
 
 ---
 

@@ -103,13 +103,26 @@ export default async function sendRoutes(app: FastifyInstance) {
 
     // Solo números válidos que aún no se enviaron (pendientes) o que fallaron (reintentables).
     // Se excluyen 'wasap' (ya enviados), 'no_wasap' (sin cuenta) y los de número inválido.
-    const pendientes = db
-      .prepare(
-        `SELECT * FROM patients
-         WHERE telefono_valido = 1 AND estado_envio IN ('pendiente', 'fallido')
-         ORDER BY id`
-      )
-      .all() as PatientRow[];
+    // Si viene ?agenda_id, se limita a esa agenda (la pestaña activa).
+    const agendaId = Number((req.query as { agenda_id?: string }).agenda_id) || 0;
+    const pendientes = (
+      agendaId
+        ? db
+            .prepare(
+              `SELECT * FROM patients
+               WHERE telefono_valido = 1 AND estado_envio IN ('pendiente', 'fallido')
+                 AND agenda_id = ?
+               ORDER BY id`
+            )
+            .all(agendaId)
+        : db
+            .prepare(
+              `SELECT * FROM patients
+               WHERE telefono_valido = 1 AND estado_envio IN ('pendiente', 'fallido')
+               ORDER BY id`
+            )
+            .all()
+    ) as PatientRow[];
 
     let cancelado = false;
     req.raw.on("close", () => (cancelado = true));

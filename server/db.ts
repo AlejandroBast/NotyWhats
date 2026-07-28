@@ -43,8 +43,15 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS agendas (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  nombre    TEXT NOT NULL,
+  creada_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS patients (
   id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  agenda_id        INTEGER,
   codigo_cita      TEXT,
   nombre           TEXT NOT NULL DEFAULT '',
   identificacion   TEXT,
@@ -78,6 +85,14 @@ CREATE TABLE IF NOT EXISTS settings (
   valor TEXT NOT NULL
 );
 `);
+
+// ── Migración: agrega agenda_id a bases de datos creadas antes de las agendas ──
+const colsPatients = db.prepare("PRAGMA table_info(patients)").all() as {
+  name: string;
+}[];
+if (!colsPatients.some((c) => c.name === "agenda_id")) {
+  db.exec("ALTER TABLE patients ADD COLUMN agenda_id INTEGER");
+}
 
 // ── Valores por defecto de settings (portados del script Python) ──────
 const PLANTILLA_DEFECTO = `{nombre}: su cita ha sido programada para el {fecha} a las {hora} con {doctor}, especialista en medicina interna, en el {direccion}.

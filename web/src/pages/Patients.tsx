@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type Patient } from "../api";
+import { api, type Agenda, type Patient } from "../api";
 import { useWa } from "../app";
 import ExcelUpload from "../components/ExcelUpload";
 import PatientTable from "../components/PatientTable";
@@ -8,16 +8,36 @@ import SendProgress from "../components/SendProgress";
 export default function Patients() {
   const wa = useWa();
   const waReady = wa.estado === "listo";
+  const [agendas, setAgendas] = useState<Agenda[]>([]);
+  const [activeId, setActiveId] = useState<number | null>(null);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [sendingId, setSendingId] = useState<number | null>(null);
   const [showAdd, setShowAdd] = useState(false);
 
-  async function cargar() {
-    setPatients(await api.listPatients());
+  async function cargarAgendas(seleccionar?: number) {
+    const ags = await api.listAgendas();
+    setAgendas(ags);
+    setActiveId((prev) => {
+      const deseado = seleccionar ?? prev;
+      if (deseado && ags.some((a) => a.id === deseado)) return deseado;
+      return ags[0]?.id ?? null;
+    });
   }
+
   useEffect(() => {
-    cargar();
+    cargarAgendas();
   }, []);
+
+  // Carga los pacientes cada vez que cambia la agenda activa.
+  useEffect(() => {
+    if (activeId) api.listPatients(activeId).then(setPatients);
+    else setPatients([]);
+  }, [activeId]);
+
+  async function recargar() {
+    await cargarAgendas();
+    if (activeId) setPatients(await api.listPatients(activeId));
+  }
 
   function reemplazar(p: Patient) {
     setPatients((prev) => prev.map((x) => (x.id === p.id ? p : x)));
@@ -26,6 +46,7 @@ export default function Patients() {
   async function eliminar(id: number) {
     await api.deletePatient(id);
     setPatients((prev) => prev.filter((x) => x.id !== id));
+    cargarAgendas();
   }
 
   async function enviarUno(id: number) {
@@ -34,17 +55,17 @@ export default function Patients() {
       await api.sendOne(id);
     } finally {
       setSendingId(null);
-      cargar();
+      recargar();
     }
   }
 
-  async function limpiar() {
-    if (!confirm("¿Borrar todos los pacientes de la lista?")) return;
-    await api.clearPatients();
-    setPatients([]);
+  async function eliminarAgenda(a: Agenda) {
+    if (!confirm(`¿Eliminar la agenda "${a.nombre}" y sus ${a.total} pacientes?`)) return;
+    await api.deleteAgenda(a.id);
+    if (activeId === a.id) setActiveId(null);
+    await cargarAgendas();
   }
 
-  // Pendientes = número válido y aún no enviado (o que falló y se puede reintentar).
   const pendientes = patients.filter(
     (p) =>
       p.telefono_valido &&
@@ -55,42 +76,92 @@ export default function Patients() {
     <>
       <div className="card">
         <div className="row">
-          <ExcelUpload onImported={cargar} />
+          <ExcelUpload onImported={(id) => cargarAgendas(id)} />
+          <span className="muted">Cada Excel es una agenda (una pestaña).</span>
           <div className="spacer" />
-          <button className="btn secondary" onClick={() => setShowAdd((s) => !s)}>
-            ＋ Agregar
-          </button>
           <a className="btn secondary" href="/api/patients/export">
-            ⬇ Exportar
+            ⬇ Exportar todo
           </a>
-          <button className="btn secondary" onClick={limpiar} disabled={patients.length === 0}>
-            Limpiar
-          </button>
         </div>
-        {showAdd && <AddForm onAdded={(p) => { setPatients((prev) => [...prev, p]); setShowAdd(false); }} />}
       </div>
 
-      <SendProgress waReady={waReady} pendientes={pendientes} onDone={cargar} />
-
-      <div className="card">
-        <div className="row" style={{ marginBottom: 10 }}>
-          <h3 style={{ margin: 0 }}>Pacientes ({patients.length})</h3>
-          {!waReady && <span className="muted">· WhatsApp sin vincular</span>}
+      {agendas.length === 0 ? (
+        <div className="card center muted">
+          No hay agendas todavía. Sube un Excel para crear la primera.
         </div>
-        <PatientTable
-          patients={patients}
-          onChange={reemplazar}
-          onDelete={eliminar}
-          onSend={enviarUno}
-          sendingId={sendingId}
-          waReady={waReady}
-        />
-      </div>
+      ) : (
+        <>
+          {/* Pestañas de agendas */}
+          <div className="tabs">
+            {agendas.map((a) => (
+              <div
+                key={a.id}
+                className={`tab ${a.id === activeId ? "active" : ""}`}
+                onClick={() => setActiveId(a.id)}
+              >
+                <span className="tab-nombre">{a.nombre}</span>
+                <span className="tab-count">{a.total}</span>
+                <span
+                  className="tab-x"
+                  title="Eliminar agenda"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    eliminarAgenda(a);
+                  }}
+                >
+                  ×
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <SendProgress
+            waReady={waReady}
+            pendientes={pendientes}
+            agendaId={activeId ?? 0}
+            onDone={recargar}
+          />
+
+          <div className="card">
+            <div className="row" style={{ marginBottom: 10 }}>
+              <h3 style={{ margin: 0 }}>Pacientes ({patients.length})</h3>
+              <div className="spacer" />
+              <button className="btn secondary" onClick={() => setShowAdd((s) => !s)}>
+                ＋ Agregar
+              </button>
+            </div>
+            {showAdd && activeId && (
+              <AddForm
+                agendaId={activeId}
+                onAdded={(p) => {
+                  setPatients((prev) => [...prev, p]);
+                  setShowAdd(false);
+                  cargarAgendas();
+                }}
+              />
+            )}
+            <PatientTable
+              patients={patients}
+              onChange={reemplazar}
+              onDelete={eliminar}
+              onSend={enviarUno}
+              sendingId={sendingId}
+              waReady={waReady}
+            />
+          </div>
+        </>
+      )}
     </>
   );
 }
 
-function AddForm({ onAdded }: { onAdded: (p: Patient) => void }) {
+function AddForm({
+  agendaId,
+  onAdded,
+}: {
+  agendaId: number;
+  onAdded: (p: Patient) => void;
+}) {
   const [form, setForm] = useState({ nombre: "", telefono: "", fecha: "", hora: "", medico: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -104,7 +175,7 @@ function AddForm({ onAdded }: { onAdded: (p: Patient) => void }) {
     setBusy(true);
     setError("");
     try {
-      const p = await api.createPatient(form);
+      const p = await api.createPatient({ ...form, agenda_id: agendaId });
       onAdded(p);
     } catch (err) {
       setError((err as Error).message);
@@ -114,7 +185,7 @@ function AddForm({ onAdded }: { onAdded: (p: Patient) => void }) {
   }
 
   return (
-    <form onSubmit={submit} style={{ marginTop: 14, borderTop: "1px solid var(--border)", paddingTop: 14 }}>
+    <form onSubmit={submit} style={{ marginBottom: 14, borderBottom: "1px solid var(--border)", paddingBottom: 14 }}>
       {error && <div className="msg error">{error}</div>}
       <div className="row">
         <div className="field" style={{ flex: 2, marginBottom: 0 }}>

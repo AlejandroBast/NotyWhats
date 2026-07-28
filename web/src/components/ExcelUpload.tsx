@@ -1,7 +1,11 @@
 import { useRef, useState } from "react";
 import { api } from "../api";
 
-export default function ExcelUpload({ onImported }: { onImported: () => void }) {
+export default function ExcelUpload({
+  onImported,
+}: {
+  onImported: (agendaId: number) => void;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
@@ -13,9 +17,9 @@ export default function ExcelUpload({ onImported }: { onImported: () => void }) 
       const r = await api.importExcel(file);
       setMsg({
         tipo: "ok",
-        texto: `Importados ${r.insertados} pacientes (${r.invalidos} con teléfono inválido).`,
+        texto: `"${r.agendaNombre}": ${r.insertados} pacientes (${r.invalidos} con teléfono inválido).`,
       });
-      onImported();
+      onImported(r.agendaId);
     } catch (err) {
       setMsg({ tipo: "error", texto: (err as Error).message });
     } finally {

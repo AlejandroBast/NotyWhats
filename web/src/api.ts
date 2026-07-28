@@ -5,8 +5,16 @@ export interface User {
   username: string;
 }
 
+export interface Agenda {
+  id: number;
+  nombre: string;
+  creada_at: string;
+  total: number;
+}
+
 export interface Patient {
   id: number;
+  agenda_id: number;
   codigo_cita: string;
   nombre: string;
   identificacion: string;
@@ -72,8 +80,16 @@ export const api = {
     }),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),
 
+  // Agendas
+  listAgendas: () => req<Agenda[]>("/api/agendas"),
+  deleteAgenda: (id: number) =>
+    req<{ ok: true }>(`/api/agendas/${id}`, { method: "DELETE" }),
+
   // Pacientes
-  listPatients: () => req<Patient[]>("/api/patients"),
+  listPatients: (agendaId?: number) =>
+    req<Patient[]>(
+      agendaId ? `/api/patients?agenda_id=${agendaId}` : "/api/patients"
+    ),
   createPatient: (data: Partial<Patient>) =>
     req<Patient>("/api/patients", { method: "POST", body: JSON.stringify(data) }),
   updatePatient: (id: number, data: Partial<Patient>) =>
@@ -90,6 +106,8 @@ export const api = {
     const res = await fetch("/api/patients/import", { method: "POST", body: fd });
     if (!res.ok) throw new Error((await res.json()).error ?? "Error al importar");
     return res.json() as Promise<{
+      agendaId: number;
+      agendaNombre: string;
       total: number;
       insertados: number;
       invalidos: number;

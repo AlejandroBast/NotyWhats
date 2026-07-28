@@ -122,6 +122,22 @@ Campos usados para el envío: **Nombre**, **Teléfono 1** (con respaldo en *Tel�
 
 ---
 
+## Solución de problemas
+
+**La vinculación se queda en "Iniciando…" / "cargando" y no aparece el QR.**
+Casi siempre es porque quedó un Chromium anterior sin cerrar que bloquea el perfil. La app ya lo
+maneja sola: espera hasta 90 s, corta y te deja reintentar (botón **Reiniciar conexión**), y al
+arrancar limpia los archivos de bloqueo. Si aun así persiste:
+
+1. Cierra el servidor con **Ctrl+C** (se apaga de forma ordenada y cierra Chromium).
+2. Si quedaron procesos `chrome.exe`, ciérralos desde el Administrador de tareas.
+3. Como último recurso, borra la carpeta `.wwebjs_auth/` y vuelve a vincular escaneando el QR.
+
+> Importante: cierra el servidor con **Ctrl+C**, no cerrando la ventana de golpe, para que Chromium
+> se cierre bien y no bloquee el siguiente arranque.
+
+---
+
 ## Normalización de teléfonos (Colombia)
 
 Portada tal cual del script original: quita `.0` de Excel, deja solo dígitos, antepone `+57` a los

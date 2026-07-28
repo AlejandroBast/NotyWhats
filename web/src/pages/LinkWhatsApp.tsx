@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { useWa } from "../app";
 
@@ -13,11 +13,40 @@ const TEXTOS: Record<string, string> = {
 export default function LinkWhatsApp() {
   const wa = useWa();
   const [busy, setBusy] = useState(false);
+  const [tardando, setTardando] = useState(false);
+  const timer = useRef<number | null>(null);
+
+  const arrancando = wa.estado === "iniciando" || wa.estado === "autenticando";
+
+  // Si lleva más de 40s "arrancando", probablemente se colgó: ofrece reintentar.
+  useEffect(() => {
+    if (arrancando) {
+      timer.current = window.setTimeout(() => setTardando(true), 40_000);
+    } else {
+      setTardando(false);
+      if (timer.current) window.clearTimeout(timer.current);
+    }
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    };
+  }, [arrancando]);
 
   async function iniciar() {
     setBusy(true);
+    setTardando(false);
     try {
       await api.waInit();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reintentar() {
+    setBusy(true);
+    setTardando(false);
+    try {
+      await api.waLogout(); // cierra el navegador colgado
+      await api.waInit(); // y arranca de nuevo
     } finally {
       setBusy(false);
     }
@@ -59,8 +88,21 @@ export default function LinkWhatsApp() {
         </div>
       )}
 
-      {(wa.estado === "iniciando" || wa.estado === "autenticando") && (
-        <p className="center muted">⏳ Un momento…</p>
+      {arrancando && (
+        <div className="center">
+          <p className="muted">⏳ Un momento…</p>
+          {tardando && (
+            <>
+              <div className="msg info">
+                Está tardando más de lo normal. Puede que el navegador se haya quedado
+                colgado; intenta reiniciar la conexión.
+              </div>
+              <button className="btn" onClick={reintentar} disabled={busy}>
+                {busy ? "…" : "Reiniciar conexión"}
+              </button>
+            </>
+          )}
+        </div>
       )}
 
       {wa.estado === "desconectado" && (

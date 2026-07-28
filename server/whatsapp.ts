@@ -1,10 +1,27 @@
 import { EventEmitter } from "node:events";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import QRCode from "qrcode";
 import pkg from "whatsapp-web.js";
 import { chatId } from "./phone.js";
 
 // whatsapp-web.js es CommonJS: se importa el default y se desestructura.
 const { Client, LocalAuth } = pkg as any;
+
+const AUTH_PATH = ".wwebjs_auth";
+
+/** Borra los archivos de bloqueo que deja un Chromium que no cerró bien; si no,
+ *  el siguiente arranque se queda "cargando" para siempre esperando el perfil. */
+function limpiarLockChromium() {
+  const profile = join(AUTH_PATH, "session");
+  for (const f of ["SingletonLock", "SingletonCookie", "SingletonSocket"]) {
+    try {
+      rmSync(join(profile, f), { force: true });
+    } catch {
+      /* ignora */
+    }
+  }
+}
 
 export type EstadoWA =
   | "iniciando" // arrancando el cliente
@@ -25,6 +42,7 @@ class WhatsAppService extends EventEmitter {
   private qrDataUrl: string | null = null;
   private numero: string | null = null;
   private iniciando = false;
+  private watchdog: NodeJS.Timeout | null = null;
 
   getEstado(): EstadoPublico {
     return { estado: this.estado, qr: this.qrDataUrl, numero: this.numero };
@@ -37,6 +55,13 @@ class WhatsAppService extends EventEmitter {
   private setEstado(estado: EstadoWA) {
     this.estado = estado;
     if (estado !== "qr") this.qrDataUrl = null;
+    // Si ya mostró QR o quedó listo/desconectado, el arranque terminó: cancela el watchdog.
+    if (estado === "qr" || estado === "listo" || estado === "desconectado") {
+      if (this.watchdog) {
+        clearTimeout(this.watchdog);
+        this.watchdog = null;
+      }
+    }
     this.emit("estado", this.getEstado());
   }
 
@@ -46,8 +71,20 @@ class WhatsAppService extends EventEmitter {
     this.iniciando = true;
     this.setEstado("iniciando");
 
+    // Watchdog: si en 90s no llegó a QR ni a listo (p. ej. Chromium colgado por un
+    // perfil bloqueado), corta y vuelve a "desconectado" para poder reintentar.
+    this.watchdog = setTimeout(() => {
+      if (this.estado === "iniciando" || this.estado === "autenticando") {
+        console.log("[wa] watchdog: el arranque se colgó, reiniciando…");
+        void this.detener();
+        this.setEstado("desconectado");
+      }
+    }, 90_000);
+
+    limpiarLockChromium();
+
     this.client = new Client({
-      authStrategy: new LocalAuth({ dataPath: ".wwebjs_auth" }),
+      authStrategy: new LocalAuth({ dataPath: AUTH_PATH }),
       puppeteer: {
         headless: true,
         args: [
@@ -59,32 +96,69 @@ class WhatsAppService extends EventEmitter {
       },
     });
 
+    const log = (...a: unknown[]) => console.log("[wa]", ...a);
+
     this.client.on("qr", async (qr: string) => {
+      log("evento qr recibido");
       this.qrDataUrl = await QRCode.toDataURL(qr, { margin: 1, width: 320 });
       this.setEstado("qr");
     });
 
-    this.client.on("authenticated", () => this.setEstado("autenticando"));
+    this.client.on("loading_screen", (percent: number, message: string) =>
+      log("cargando", percent + "%", message)
+    );
+    this.client.on("change_state", (state: string) => log("estado wweb:", state));
+
+    this.client.on("authenticated", () => {
+      log("autenticado");
+      this.setEstado("autenticando");
+    });
 
     this.client.on("ready", () => {
+      log("listo");
       this.numero = this.client?.info?.wid?.user ?? null;
       this.setEstado("listo");
     });
 
-    this.client.on("auth_failure", () => this.setEstado("desconectado"));
+    this.client.on("auth_failure", (m: string) => {
+      log("auth_failure:", m);
+      this.setEstado("desconectado");
+    });
 
-    this.client.on("disconnected", () => {
+    this.client.on("disconnected", (r: string) => {
+      log("desconectado:", r);
       this.numero = null;
       this.setEstado("desconectado");
     });
 
     try {
+      log("initialize() ...");
       await this.client.initialize();
+      log("initialize() resuelto");
     } catch (err) {
+      log("initialize() ERROR:", (err as Error).message);
       this.setEstado("desconectado");
       throw err;
     } finally {
       this.iniciando = false;
+    }
+  }
+
+  /** Cierra el navegador SIN desvincular la sesión (para apagar el servidor limpio). */
+  async detener(): Promise<void> {
+    if (this.watchdog) {
+      clearTimeout(this.watchdog);
+      this.watchdog = null;
+    }
+    const client = this.client;
+    this.client = null;
+    this.iniciando = false;
+    if (client) {
+      try {
+        await client.destroy();
+      } catch {
+        /* ignora */
+      }
     }
   }
 

@@ -8,6 +8,7 @@ import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 
 import "./db.js"; // inicializa esquema + settings por defecto
+import { whatsapp } from "./whatsapp.js";
 import authRoutes from "./routes/auth.js";
 import patientsRoutes from "./routes/patients.js";
 import whatsappRoutes from "./routes/whatsapp.js";
@@ -61,6 +62,29 @@ if (existsSync(webDist)) {
     "web/dist no existe. Ejecuta 'npm run build' para servir la interfaz. En desarrollo usa 'npm run dev'."
   );
 }
+
+// Cierre ordenado: cierra Chromium limpiamente para no dejar procesos huérfanos
+// que bloqueen el perfil (la causa de que el próximo arranque se quede "cargando").
+let cerrando = false;
+async function apagar() {
+  if (cerrando) return;
+  cerrando = true;
+  app.log.info("Cerrando NotyWhats…");
+  try {
+    await whatsapp.detener();
+  } catch {
+    /* ignora */
+  }
+  try {
+    await app.close();
+  } catch {
+    /* ignora */
+  }
+  process.exit(0);
+}
+process.on("SIGINT", apagar);
+process.on("SIGTERM", apagar);
+process.on("SIGHUP", apagar);
 
 app
   .listen({ port: PORT, host: "0.0.0.0" })

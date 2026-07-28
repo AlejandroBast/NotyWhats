@@ -180,15 +180,15 @@ class WhatsAppService extends EventEmitter {
     this.setEstado("desconectado");
   }
 
-  /** ¿El número está registrado en WhatsApp? */
+  /**
+   * ¿El número está registrado en WhatsApp?
+   * `false` = no tiene WhatsApp; si getNumberId falla (error interno), se relanza el error
+   * para que el envío quede como "error" (reintentable) y no como "no wasap".
+   */
   async estaRegistrado(e164: string): Promise<boolean> {
     if (!this.isListo()) throw new Error("WhatsApp no está vinculado");
-    try {
-      const id = await this.client.getNumberId(e164.replace(/\D/g, ""));
-      return !!id;
-    } catch {
-      return false;
-    }
+    const id = await this.client.getNumberId(e164.replace(/\D/g, ""));
+    return !!id;
   }
 
   /**

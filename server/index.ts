@@ -20,6 +20,16 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const app = Fastify({ logger: { level: "info" }, bodyLimit: 20 * 1024 * 1024 });
 
+// whatsapp-web.js/puppeteer a veces lanza errores internos en promesas no capturadas
+// (p. ej. "Execution context was destroyed" cuando WhatsApp Web navega tras quedar listo).
+// No deben tumbar el servidor: se registran y la app sigue viva.
+process.on("unhandledRejection", (reason) => {
+  app.log.warn({ reason: String(reason) }, "Promesa rechazada sin capturar (ignorada)");
+});
+process.on("uncaughtException", (err) => {
+  app.log.warn({ err: String(err) }, "Excepción sin capturar (ignorada)");
+});
+
 // Trata un cuerpo JSON vacío como {} (varios POST no envían cuerpo).
 app.addContentTypeParser(
   "application/json",

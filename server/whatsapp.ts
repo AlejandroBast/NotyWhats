@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import { rmSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import QRCode from "qrcode";
 import pkg from "whatsapp-web.js";
@@ -23,6 +24,23 @@ function limpiarLockChromium() {
   }
 }
 
+/** Borra toda la caché de sesión de WhatsApp. Reintenta porque en Windows
+ *  Chromium tarda en soltar los archivos (EBUSY) tras cerrarse. */
+async function borrarCacheSesion() {
+  try {
+    await rm(AUTH_PATH, {
+      recursive: true,
+      force: true,
+      maxRetries: 20,
+      retryDelay: 250,
+    });
+    await rm(".wwebjs_cache", { recursive: true, force: true, maxRetries: 10 });
+    console.log("[wa] caché de sesión borrada");
+  } catch (err) {
+    console.log("[wa] no se pudo borrar toda la caché:", (err as Error).message);
+  }
+}
+
 export type EstadoWA =
   | "iniciando" // arrancando el cliente
   | "qr" // esperando escaneo del QR
@@ -42,6 +60,7 @@ class WhatsAppService extends EventEmitter {
   private qrDataUrl: string | null = null;
   private numero: string | null = null;
   private iniciando = false;
+  private limpiando = false;
   private watchdog: NodeJS.Timeout | null = null;
 
   getEstado(): EstadoPublico {
@@ -128,7 +147,9 @@ class WhatsAppService extends EventEmitter {
     this.client.on("disconnected", (r: string) => {
       log("desconectado:", r);
       this.numero = null;
-      this.setEstado("desconectado");
+      // La sesión murió (p. ej. LOGOUT por bloqueo/desvinculación): limpia todo
+      // para arrancar en limpio la próxima vez y evitar errores de sesión rota.
+      void this.resetLimpio();
     });
 
     try {
@@ -162,22 +183,32 @@ class WhatsAppService extends EventEmitter {
     }
   }
 
-  /** Cierra la sesión vinculada (obliga a re-escanear el QR). */
+  /** Cierra el navegador y BORRA la caché de sesión, para arrancar en limpio.
+   *  Reintenta el borrado porque Windows tarda en soltar los archivos (EBUSY). */
+  private async resetLimpio(): Promise<void> {
+    if (this.limpiando) return;
+    this.limpiando = true;
+    try {
+      await this.detener(); // cierra el navegador y suelta los archivos
+      await borrarCacheSesion(); // borra la sesión (rota/bloqueada)
+    } finally {
+      this.limpiando = false;
+      this.numero = null;
+      this.setEstado("desconectado");
+    }
+  }
+
+  /** Desvincular: avisa a WhatsApp (best-effort), cierra y borra la caché de sesión. */
   async cerrarSesion(): Promise<void> {
-    if (!this.client) return;
-    try {
-      await this.client.logout();
-    } catch {
-      /* ignora */
+    const client = this.client;
+    if (client) {
+      try {
+        await client.logout();
+      } catch {
+        /* ignora */
+      }
     }
-    try {
-      await this.client.destroy();
-    } catch {
-      /* ignora */
-    }
-    this.client = null;
-    this.numero = null;
-    this.setEstado("desconectado");
+    await this.resetLimpio();
   }
 
   /**
